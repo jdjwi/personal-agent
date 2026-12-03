@@ -1,0 +1,52 @@
+// personal-agent → 구글 캘린더 브리지. 운영자 기본 캘린더에 일정을 만들고 참석자에게 구글 정식 초대를 보냄.
+const TOKEN = 'REPLACE_WITH_SECRET';
+
+function doPost(e) {
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (req.token !== TOKEN) return out({ ok: false, error: 'unauthorized' });
+    const cal = CalendarApp.getDefaultCalendar();
+    if (req.action === 'create') {
+      const ev = cal.createEvent(req.title, new Date(req.start), new Date(req.end), {
+        description: req.description || '',
+        location: req.location || '',
+        guests: (req.guests || []).join(','),
+        sendInvites: true,
+      });
+      return out({ ok: true, id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), guests: ev.getGuestList().map(g => g.getEmail()) });
+    }
+    if (req.action === 'add_guests') {
+      const ev = cal.getEventById(req.id);
+      if (!ev) return out({ ok: false, error: 'not_found' });
+      (req.guests || []).forEach(g => ev.addGuest(g));
+      return out({ ok: true, guests: ev.getGuestList().map(g => g.getEmail()) });
+    }
+    if (req.action === 'remove_guests') {
+      const ev = cal.getEventById(req.id);
+      if (!ev) return out({ ok: false, error: 'not_found' });
+      (req.guests || []).forEach(g => ev.removeGuest(g));
+      return out({ ok: true, guests: ev.getGuestList().map(g => g.getEmail()) });
+    }
+    if (req.action === 'cancel') {
+      const ev = cal.getEventById(req.id);
+      if (!ev) return out({ ok: false, error: 'not_found' });
+      ev.deleteEvent();
+      return out({ ok: true });
+    }
+    if (req.action === 'list') {
+      const evs = cal.getEvents(new Date(req.start), new Date(req.end)).slice(0, 50);
+      return out({ ok: true, events: evs.map(ev => ({
+        id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(),
+        allDay: ev.isAllDayEvent(), location: ev.getLocation(), guests: ev.getGuestList().map(g => g.getEmail()),
+      })) });
+    }
+    if (req.action === 'ping') return out({ ok: true, calendar: cal.getName() });
+    return out({ ok: false, error: 'unknown_action' });
+  } catch (err) {
+    return out({ ok: false, error: String(err) });
+  }
+}
+
+function out(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

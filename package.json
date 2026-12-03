@@ -1,0 +1,40 @@
+{
+  "name": "personal-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env src/index.ts",
+    "login": "node --env-file=.env scripts/login-bot.ts",
+    "rooms": "node --env-file=.env scripts/rooms.ts",
+    "ask": "node --env-file=.env scripts/ask.ts",
+    "test": "node --test --test-concurrency=1 test/",
+    "typecheck": "tsc --noEmit",
+    "eval": "DRY_RUN=1 node --env-file=.env scripts/eval.ts",
+    "import-csv": "node --env-file=.env scripts/import-csv.ts",
+    "vault": "node --env-file=.env scripts/vault.ts",
+    "deploy": "bash scripts/deploy.sh",
+    "setup": "node --env-file-if-exists=.env scripts/setup.ts",
+    "fixed-address": "bash scripts/fixed-address.sh",
+    "check-catalog": "node scripts/check-catalog.ts",
+    "check-login-catalog": "node scripts/check-login-catalog.ts",
+    "web:build": "npm --prefix web ci && npm --prefix web run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "agent-messenger": "2.43.0",
+    "nodemailer": "10.6.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
+    "typescript": "7.0.2"
+  },
+  "version": "0.6.0",
+  "license": "MIT",
+  "description": "Self-hosted personal/team AI agent for chat apps (KakaoTalk first) with Claude: memory, scheduling, calendar, vault, MCP connections, cloud computers.",
+  "engines": {
+    "node": ">=22.13"
+  }
+}

@@ -1,0 +1,30 @@
+/* Flana src/styles/base.css rules this app needs (preflight stays off, as in Flana), plus fonts. */
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: only light;
+    background: #fff;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  * { box-sizing: border-box; }
+  html, body, #root { min-width: 0; min-height: 100%; }
+  body { margin: 0; min-height: 100vh; background: #fff; }
+  /* A Korean screen breaks between words everywhere, not inside them (Flana 2026-11-03). */
+  :root:lang(ko) body { word-break: keep-all; }
+  button, input, select, textarea { font: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+  ul, ol { padding: 0; }
+  code, pre { font-family: var(--font-mono); }
+}
