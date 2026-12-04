@@ -9,6 +9,8 @@
 
 > English: A self-hosted personal/team AI agent you invite into a group chat like a person (KakaoTalk first). Memory per room, scheduling, Google Calendar invites, an encrypted Vault, MCP/HTTP connections to your existing infra, per-person cloud computers with browser automation, and a "propose → show risks → approve" policy instead of refusals. MIT.
 
+> 준비물: **봇 전용 전화번호(월 몇천 원)**, 계속 켜 둘 Mac, Claude API 키 → [자세히](#준비물)
+
 ## 할 수 있는 것
 
 - **대화:** `@이름`으로 부르면 답해요. 개인톡은 부르지 않아도 답하고, 이어지는 대화는 태그 없이도 알아들어요. 사진과 PDF도 읽어요.
@@ -30,6 +32,20 @@
 ```
 
 자세한 설계 근거(OpenClaw, nanobot, Infisical Agent Vault, Anthropic context engineering 등)는 [docs/architecture.md](docs/architecture.md)에 있어요.
+
+## 준비물
+
+설치하기 전에 아래가 있어야 해요.
+
+| 준비물 | 설명 | 비용 |
+|---|---|---|
+| **봇 전용 전화번호** | 봇은 사람 계정과 따로인 카카오 계정을 써서, **번호가 하나 더 필요해요.** 통신사 '투넘버'류 부가서비스로 받으면 돼요 (예: SKT 넘버플러스II, KT 투넘버, LG U+ 듀얼넘버). 인증 문자는 지금 쓰는 폰으로 와요. 보드에서 Aside(브라우저 에이전트)에게 가입을 맡길 수도 있어요. 가상번호는 카카오가 막아요. | 월 몇천 원 (예: SKT 넘버플러스II 월 3,850원) |
+| **안드로이드 기기 또는 에뮬레이터** | 봇 카카오 계정을 처음 가입할 때만 필요해요. 남는 안드로이드 폰이 가장 안전하고, 없으면 Mac 의 안드로이드 에뮬레이터로도 돼요 (카카오가 에뮬레이터 가입을 제한할 수 있어요). | 무료 (폰이 있으면) |
+| **계속 켜 둘 Mac 1대** | 봇과 보드가 이 Mac 에서 돌아가요. **Mac 이 꺼지거나 잠자면 봇도 멈춰요** (켜지면 놓친 메시지에 답해요). 리눅스 서버도 되지만 `PA_VAULT_KEY` 를 따로 줘야 해요. | — |
+| **Claude API 키** | [Anthropic Console](https://console.anthropic.com) 에서 만들어요. AI 는 쓴 만큼 비용이 나가요. 기본 한도는 하루 $2, 한 달 $15 이고 보드 '사용량'에서 바꿀 수 있어요. | 쓴 만큼 (기본 한도 월 $15) |
+| **(선택) 메일 계정** | 문제가 생겼을 때 알림 메일과 캘린더 초대 메일을 보내요. Gmail 이면 앱 비밀번호가 필요해요. | 무료 |
+
+그리고 터미널을 조금 쓸 줄 알아야 해요 (명령 몇 줄 복사·붙여넣기).
 
 ## 빠른 시작 (macOS)
 
