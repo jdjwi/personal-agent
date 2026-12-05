@@ -18,6 +18,7 @@
 - **일정:** 약속을 정리하고 구글 캘린더 정식 초대를 보내요. 예약 알림과 예약 AI 작업(매일, 평일, 매주)도 돼요.
 - **연결:** 원격 MCP 서버(GitHub, Linear, Notion, 사내 MCP 등)와 REST API를 호출할 수 있어요. 반대로 우리 인프라가 에이전트에게 말을 거는 게이트웨이 API도 있어요.
 - **클라우드 컴퓨터:** 팀 공용 서버에서 명령을 실행하고, **각자의 개인 클라우드 컴퓨터**에서 브라우저 작업(홈택스, 사내 시스템 등)을 해요. 개인 컴퓨터는 주인만 쓸 수 있어요.
+- **건강 데이터(애플워치):** 아이폰 '건강' 앱의 수면·심박·HRV·걸음·운동 기록을 받아, 본인과의 1:1 대화에서 컨디션을 판단해요(평소 28일과 비교). 전용 아이폰 앱 `ios/HealthLink` 또는 Health Auto Export 앱으로 보내요.
 - **Vault:** 비밀값을 암호화해 보관해요. 모델은 값을 보지 못하고, 허용된 호스트로만 주입돼요.
 - **안전:** 위험한 작업은 거절하지 않고 **리스크를 설명한 뒤 승인**받아요. 비용 한도, 보관 기간, 실행 기록, 회귀 평가도 있어요.
 
@@ -129,6 +130,13 @@ Notion, Linear, Jira·Confluence, monday.com, Granola, Airtable, Sentry, Vercel,
 - **고정 주소 (권장):** `npm run fixed-address` — Tailscale Funnel 로 `https://personal-agent.<tailnet>.ts.net` 같은 안 바뀌는 주소를 무료로 만들고 `.env` 의 `BOARD_URL` 에 넣은 뒤 다시 켭니다. 처음 한 번 로그인 링크와 'Enable Funnel' 링크만 누르면 됩니다(관리자 권한·도메인 필요 없음). 아이폰 단축어·OAuth 리디렉션처럼 주소가 박히는 기능은 고정 주소를 쓰세요.
 - 이미 도메인이 있으면 Cloudflare 이름 있는 터널 주소를 `BOARD_URL` 에 직접 넣어도 됩니다.
 
+### 애플워치 건강 데이터
+
+아이폰은 건강 데이터를 바깥으로 직접 보내는 API 가 없어서, 아이폰 앱이 각자 전용 주소(`/health-data/<토큰>`)로 보내요. 보드의 **건강 데이터** 화면에 주소와 연결 버튼이 있어요.
+- **전용 앱 '건강 연결' (`ios/HealthLink`, 무료):** SwiftUI + HealthKit. 보드에서 '이 아이폰에 연결' → 앱에서 '허용하고 시작' 이면 끝. 새 기록이 생기면 아이폰이 앱을 깨워 보내요. 맥에서 `npm run ios -- --weekly` 로 설치해요(무료 Apple ID 는 서명이 7일이면 만료돼서 6일마다 다시 설치). 자세한 건 [`ios/README.md`](ios/README.md).
+- **Health Auto Export (유료 앱):** REST API 자동화에 같은 주소, JSON v2, 시간별 묶음.
+- 기록은 `data/health/` 에만 저장(400일 보관), 에이전트는 본인과의 대화에서만 꺼내 써요. 보드에서 전부 지울 수 있어요.
+
 ## 폴더
 
 | 경로 | 내용 |
@@ -140,6 +148,7 @@ Notion, Linear, Jira·Confluence, monday.com, Granola, Airtable, Sentry, Vercel,
 | `src/vault.ts` `commands.ts` | Vault, `/vault` 명령 |
 | `src/connections.ts` `computers.ts` `browser.ts` | MCP·HTTP 연결, SSH 서버, 개인 컴퓨터 브라우저(Playwright MCP) |
 | `src/gateway.ts` | 인바운드 HTTP API |
+| `src/health.ts`, `ios/HealthLink/` | 애플워치 건강 데이터 받기·요약, 전용 아이폰 앱 |
 | `src/skills.ts`, `skills/` | 필요할 때만 불러오는 스킬 |
 | `scripts/` | 로그인, Vault CLI, 평가, 배포, 컴퓨터 준비, CSV 가져오기 |
 

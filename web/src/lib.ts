@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Me, SetupState } from "../../src/board/types.ts";
 
-export type Route = "home" | "setup" | "chat" | "approvals" | "connections" | "computers" | "memory" | "tasks" | "skills" | "secrets" | "usage" | "expenses";
-const ROUTES: Route[] = ["home", "setup", "chat", "approvals", "connections", "computers", "memory", "tasks", "skills", "secrets", "usage", "expenses"];
+export type Route = "home" | "setup" | "chat" | "approvals" | "connections" | "computers" | "memory" | "tasks" | "skills" | "secrets" | "usage" | "expenses" | "wellness";
+const ROUTES: Route[] = ["home", "setup", "chat", "approvals", "connections", "computers", "memory", "tasks", "skills", "secrets", "usage", "expenses", "wellness"];
 
 /** Hash routing (#/setup …), no router dependency. */
 export function useRoute(fallback: Route): Route {

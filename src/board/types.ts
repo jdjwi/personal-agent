@@ -552,3 +552,37 @@ export interface ExpenseSettings {
   forwardUrl: string | null;
   reachable: boolean;
 }
+
+/**
+ * 애플워치 건강 데이터 (내 것만)
+ * GET    /api/wellness → WellnessStatus
+ * POST   /api/wellness/rotate → WellnessStatus   (주소 새로 만들기: 예전 주소는 바로 무효)
+ * DELETE /api/wellness                             (받은 건강 데이터 전부 지우기)
+ * POST   /health-data/:token  (Health Auto Export 앱·단축어가 부르는 곳, 로그인 없음 · 토큰으로 사람 구분)
+ * GET    /health-data/:token/iphone  (아이폰에서 여는 연결 안내)
+ */
+export interface WellnessDay {
+  date: string;
+  sleepMin?: number;
+  restingHr?: number;
+  hrv?: number;
+  steps?: number;
+  activeKcal?: number;
+  exerciseMin?: number;
+  workouts: string[];
+}
+export interface WellnessStatus {
+  url: string | null;
+  guideUrl: string | null;
+  /** 아이폰에 '건강 연결' 앱이 있으면 누르기만 하면 연결되는 링크 (healthlink://connect?u=…) */
+  appLink: string | null;
+  reachable: boolean;
+  lastReceivedAt?: string;
+  /** 받은 항목 이름 (최근 7일) */
+  kinds: string[];
+  /** 받았지만 쓰지 않는 항목 이름 */
+  ignored: string[];
+  /** 최근 7일, 최신이 먼저 */
+  days: WellnessDay[];
+  signals?: { flags: string[]; good: string[]; baseline: string; enough: boolean };
+}

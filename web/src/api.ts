@@ -28,6 +28,7 @@ import type {
   TaskList,
   UsageView,
   SmsSetup,
+  WellnessStatus,
   Expense,
   ExpenseList,
   ExpenseSettings,
@@ -67,6 +68,10 @@ export interface BoardApi {
   /** 인증문자 자동 전달: 내 전용 주소 */
   sms(): Promise<SmsSetup>;
   smsRotate(): Promise<SmsSetup>;
+  /** 애플워치 건강 데이터: 내 전용 주소와 최근 기록 */
+  wellness(): Promise<WellnessStatus>;
+  wellnessRotate(): Promise<WellnessStatus>;
+  deleteWellness(): Promise<{ ok?: boolean; error?: string }>;
   /** 법카 지출 */
   expenses(month: string): Promise<ExpenseList>;
   expensesCsvUrl(month: string): string;
@@ -171,6 +176,9 @@ export const realApi: BoardApi = {
   loginCatalog: () => call("GET", "/api/login-catalog"),
   sms: () => call("GET", "/api/sms"),
   smsRotate: () => call("POST", "/api/sms/rotate"),
+  wellness: () => call("GET", "/api/wellness"),
+  wellnessRotate: () => call("POST", "/api/wellness/rotate"),
+  deleteWellness: () => call("DELETE", "/api/wellness"),
   expenses: (month) => call("GET", `/api/expenses?month=${enc(month)}`),
   expensesCsvUrl: (month) => `./api/expenses.csv?month=${enc(month)}`,
   updateExpense: (id, body) => call("PATCH", `/api/expenses/${enc(id)}`, body),

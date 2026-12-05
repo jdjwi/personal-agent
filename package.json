@@ -17,6 +17,7 @@
     "fixed-address": "bash scripts/fixed-address.sh",
     "check-catalog": "node scripts/check-catalog.ts",
     "check-login-catalog": "node scripts/check-login-catalog.ts",
+    "ios": "bash scripts/ios-install.sh",
     "web:build": "npm --prefix web ci && npm --prefix web run build"
   },
   "dependencies": {
@@ -31,7 +32,7 @@
     "@types/nodemailer": "8.0.2",
     "typescript": "7.0.2"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "MIT",
   "description": "Self-hosted personal/team AI agent for chat apps (KakaoTalk first) with Claude: memory, scheduling, calendar, vault, MCP connections, cloud computers.",
   "engines": {

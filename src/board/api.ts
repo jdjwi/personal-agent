@@ -24,6 +24,7 @@ import { asideAvailable, getJob, startAside } from "./aside.ts";
 import { appIcon, siteIcon } from "./icons.ts";
 import { LOGIN_CATALOG, loginPreset } from "../login-catalog.ts";
 import { ownerOfToken, receiveSms, smsStatus, smsToken } from "../sms.ts";
+import { deleteHealthData, healthStatus, healthToken, ingestHealth, ownerOfHealthToken } from "../health.ts";
 import { validWorkHours, workHours } from "../expenses.ts";
 import { attachReceipt, deleteExpense, extractReceipt, loadExpenses, loadExpenseSettings, looksLikePayment, monthOf, postSlack, recordPayment, saveExpenseSettings, setSlackWebhook, slackConnected, summarize, toCsv, updateExpense } from "../expenses.ts";
 import { saveBoardFile } from "./files.ts";
@@ -373,6 +374,33 @@ export function clientIp(req: Pick<Req, "headers" | "socket">): string {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** 아이폰에서 여는 건강 데이터 연결 안내 (토큰 주소 + /iphone) */
+export function healthGuidePage(url: string): string {
+  const li = (x: string) => `<li style="margin:0 0 6px">${x}</li>`;
+  const link = `healthlink://connect?u=${encodeURIComponent(url)}`;
+  return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>애플워치 건강 데이터 연결</title>
+<body style="font-family:-apple-system,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:28px 20px;color:#0a1217;line-height:1.55;word-break:keep-all">
+<h2 style="margin:0 0 6px">애플워치 건강 데이터 연결</h2>
+<p style="color:#0a121799;margin:0 0 22px">아이폰 '건강' 앱에 모이는 애플워치 기록(수면·심박·HRV·걸음·운동)을 에이전트에게 보내요. 에이전트는 이걸 보고 컨디션을 판단해요. 본인과의 대화에서만 꺼내 써요.</p>
+<a href="${esc(link)}" style="display:block;text-align:center;background:#0a1217;color:#fff;text-decoration:none;padding:14px;border-radius:999px;font-weight:600">'건강 연결' 앱에 연결</a>
+<p style="font-size:14px;color:#0a121799;margin:8px 0 0">누르면 앱이 열리고 주소가 자동으로 들어가요. 앱에서 '허용하고 시작'만 누르면 끝이에요. 그다음부터는 알아서 보내요.</p>
+<p style="font-size:14px;color:#0a121799">앱이 아직 없으면 운영자에게 설치를 부탁하세요 (맥에서 한 번 설치).</p>
+<p style="margin:22px 0 6px;font-size:14px;color:#0a121799">내 전용 주소 (앱에 직접 붙여넣을 때)</p>
+<p style="background:#0a121708;padding:12px 14px;border-radius:12px;font-size:13px;word-break:break-all;user-select:all;margin:0 0 22px">${esc(url)}</p>
+<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">다른 방법: Health Auto Export 앱 (유료)</summary>
+<ol style="padding-left:20px;margin:12px 0 0">
+${li("App Store 에서 <b>Health Auto Export</b> 설치 → 건강 데이터 읽기 모두 허용 (자동 보내기는 유료)")}
+${li("<b>Automations</b> → <b>+</b> → <b>REST API</b> → <b>URL</b> 에 위 주소")}
+${li("<b>Data Type</b>: Health Metrics (걸음, 활동 에너지, 운동 시간, 심박수, 안정시 심박수, 심박 변이, 수면 분석, 혈중 산소, 호흡수, 손목 온도)")}
+${li("<b>Export Format</b>: JSON, <b>Export Version</b>: 2, <b>Summarize Data</b> 켜고 묶는 단위 <b>Hours</b>")}
+${li("<b>Date Range</b>: Since Last Sync, <b>Sync Frequency</b>: 1 Hours, <b>Batch Requests</b> 켜기")}
+${li("운동 기록도 보내려면 Data Type 을 <b>Workouts</b> 로 하나 더")}
+</ol></details>
+<p style="font-size:13px;color:#0a121799;margin-top:22px">주의: 받은 기록은 에이전트가 도는 컴퓨터에 저장되고, 질문에 답할 때 AI(Anthropic)로 전달돼요. 보드에서 언제든 전부 지울 수 있어요. 의학적 진단이 아니에요.</p>
+</body></html>`;
+}
+
 /** 로그인 링크 화면 (휴대폰용, 버튼 하나). 링크를 열기만 해서는 아무 일도 안 생긴다 — 카톡 미리보기 봇 대비. */
 const loginPage = (body: string) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta property="og:title" content="보드 로그인"><meta property="og:description" content="링크를 열고 '보드 열기'를 누르면 내 보드가 열려요">
@@ -555,6 +583,42 @@ export async function handleBoard(req: Req, res: Res, deps: BoardDeps): Promise<
     const r = receiveSms(p.slice(5), text);
     if (!r.ok && r.reason === "unknown") loginFailed(`sms:${ip}`);
     return json(res, r.ok ? 200 : r.reason === "unknown" ? 404 : 200, { ok: r.ok }), true;
+  }
+
+  // 애플워치 건강 데이터: 아이폰 앱(Health Auto Export)·단축어가 부르는 곳 (로그인 없음, 주소 안의 토큰으로 사람 구분)
+  if (req.method === "GET" && /^\/health-data\/[\w-]{20,64}\/iphone$/.test(p)) {
+    const token = p.split("/")[2];
+    if (!ownerOfHealthToken(token)) return json(res, 404, { error: "not found" }), true;
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    res.end(healthGuidePage(`${access().url}/health-data/${token}`));
+    return true;
+  }
+  if (req.method === "POST" && /^\/health-data\/[\w-]{20,64}$/.test(p)) {
+    const ip = clientIp(req);
+    if (!loginAllowed(`health:${ip}`)) return json(res, 429, { ok: false }), true;
+    const owner = ownerOfHealthToken(p.split("/")[2]);
+    if (!owner) {
+      loginFailed(`health:${ip}`);
+      return json(res, 404, { ok: false }), true;
+    }
+    // 처음 몇 달치를 한 번에 보내면 커서 넉넉히 (Health Auto Export 는 '요청 나누기'도 됨)
+    const MAX = 40 * 1024 * 1024;
+    let size = 0;
+    const chunks: Buffer[] = [];
+    for await (const c of req) {
+      size += (c as Buffer).length;
+      if (size > MAX) return json(res, 413, { ok: false, error: "너무 커요. 앱에서 '요청 나누기(Batch Requests)'를 켜 주세요" }), true;
+      chunks.push(c as Buffer);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      return json(res, 400, { ok: false, error: "JSON 형식이 아니에요. 앱에서 내보내기 형식을 JSON 으로 골라 주세요" }), true;
+    }
+    const r = ingestHealth(owner, parsed);
+    if (!r.ok) return json(res, 400, { ok: false, error: "알아볼 수 있는 건강 데이터가 없어요", ignored: r.ignored }), true;
+    return json(res, 200, r), true;
   }
 
   if (!p.startsWith("/api/")) {
@@ -957,6 +1021,21 @@ export async function handleBoard(req: Req, res: Res, deps: BoardDeps): Promise<
       const acc = access();
       const reachable = acc.public && acc.url.startsWith("https://");
       return json(res, 200, { url: reachable ? `${acc.url}/sms/${token}` : null, reachable, ...smsStatus(me.userId) }), true;
+    }
+
+    // 애플워치 건강 데이터 (내 것만)
+    if (parts[0] === "wellness") {
+      if (M === "DELETE" && parts.length === 1) {
+        deleteHealthData(me.userId);
+        return json(res, 200, { ok: true }), true;
+      }
+      if (M === "GET" || (M === "POST" && parts[1] === "rotate")) {
+        const token = healthToken(me.userId, M === "POST");
+        const acc = access();
+        const reachable = acc.public && acc.url.startsWith("https://");
+        const url = reachable ? `${acc.url}/health-data/${token}` : null;
+        return json(res, 200, { url, guideUrl: url ? `${url}/iphone` : null, appLink: url ? `healthlink://connect?u=${encodeURIComponent(url)}` : null, reachable, ...healthStatus(me.userId) }), true;
+      }
     }
 
     // 로그인 카탈로그 (서비스 이름·사이트·앱을 미리 넣어 둔 목록)

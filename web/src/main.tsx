@@ -15,6 +15,7 @@ import { TasksScreen } from "./screens/Tasks";
 import { SetupScreen } from "./screens/Setup";
 import { UsageScreen } from "./screens/Usage";
 import { ExpensesScreen } from "./screens/Expenses";
+import { WellnessScreen } from "./screens/Wellness";
 import { Heading, Text } from "./ui/Text";
 import "./styles/theme.css";
 import "./styles/base.css";
@@ -75,6 +76,7 @@ function App() {
         {route === "secrets" && <SecretsScreen />}
         {route === "usage" && <UsageScreen />}
         {route === "expenses" && <ExpensesScreen />}
+        {route === "wellness" && <WellnessScreen />}
       </Shell>
     </BoardContext.Provider>
   );

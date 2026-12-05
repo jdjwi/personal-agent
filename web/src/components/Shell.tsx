@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { BookOpen, Brain, CalendarClock, CreditCard, House, Inbox, KeyRound, ChartColumn, Menu, MessageCircle, Plug, Server, X } from "lucide-react";
+import { BookOpen, Brain, CalendarClock, CreditCard, HeartPulse, House, Inbox, KeyRound, ChartColumn, Menu, MessageCircle, Plug, Server, X } from "lucide-react";
 import { go, useBoard, type Route } from "../lib";
 import { Text } from "../ui/Text";
 import { cn } from "../ui/cn";
@@ -18,6 +18,7 @@ const NAV: { route?: Route; label: string; icon: ReactNode; soon?: boolean }[] =
   { route: "secrets", label: "Vault", icon: <KeyRound /> },
   { route: "usage", label: "사용량", icon: <ChartColumn /> },
   { route: "expenses", label: "법카 지출", icon: <CreditCard /> },
+  { route: "wellness", label: "건강 데이터", icon: <HeartPulse /> },
 ];
 
 const item = "flex h-9 w-full items-center gap-2.5 rounded-xl border-0 bg-transparent px-3 text-left text-sm text-foreground-primary [&_svg]:size-4 [&_svg]:text-foreground-secondary";

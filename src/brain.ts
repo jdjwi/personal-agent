@@ -26,6 +26,7 @@ import { freshen } from "./oauth.ts";
 import { systemPrompt } from "./persona.ts";
 import { log } from "./log.ts";
 import { addTask, cancelTask, describeTask, listTasks } from "./tasks.ts";
+import { hasHealthData, healthHint, healthOverview, healthQuery, METRICS } from "./health.ts";
 
 // API 호출마다 60초 제한 + 자동 재시도 2회 (응답이 멈춰도 방 전체가 막히지 않게)
 let _client: Anthropic | null = null;
@@ -58,6 +59,8 @@ export interface RespondInput {
   scheduled?: boolean;
   /** 어디서 온 대화인가. board 면 연결 버튼·비밀값 입력칸 같은 카드를 보여줄 수 있음 */
   surface?: "kakao" | "board" | "api";
+  /** 예약 작업처럼 userId 가 사람이 아닐 때, 누구를 대신하나 (예: 개인톡 예약 작업을 만든 사람). 건강 데이터 주인 판단에만 씀 */
+  actingFor?: string;
 }
 
 export interface RespondResult {
@@ -81,7 +84,7 @@ const fmtKst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone
 
 // ───────────────────────── 도구 (호출마다 방/호출 id 를 묶어서 만듦) ─────────────────────────
 
-function makeTools(chatId: string, callId: string, userId: string, caller: string, where: "dm" | "group", surface: "kakao" | "board" | "api" = "kakao", cards: RawCard[] = [], attachments: ChatAttachment[] = []) {
+function makeTools(chatId: string, callId: string, userId: string, caller: string, where: "dm" | "group", surface: "kakao" | "board" | "api" = "kakao", cards: RawCard[] = [], attachments: ChatAttachment[] = [], healthOwner = userId) {
   const memoryTools = [
     betaZodTool({
       name: "remember",
@@ -524,7 +527,43 @@ function makeTools(chatId: string, callId: string, userId: string, caller: strin
       ]
     : [];
 
-  return [...memoryTools, ...calendarTools, ...pendingTools, ...taskTools, ...platformTools, usageTool, ...cardTools, ...expenseTools];
+  // ── 건강 데이터 (애플워치): 데이터 주인 본인과의 대화에서만 ──
+  const groupWarn =
+    "단톡방이라 건강 정보를 말하면 방 사람 모두가 봄. 본인에게 '여기서 말해도 될까요, 개인톡으로 보낼까요?' 라고 먼저 묻고, 본인이 여기서 괜찮다고 하면 share_in_group:true 로 다시 불러.";
+  const healthTools = hasHealthData(healthOwner)
+    ? [
+        betaZodTool({
+          name: "health_overview",
+          description:
+            "지금 대화하는 사람의 애플워치 건강 데이터 요약: 최근 며칠의 수면(단계별)·안정시 심박수·HRV·걸음·활동 칼로리·운동 시간·혈중 산소·호흡수·손목 온도·운동 기록, 평소(지난 28일) 기준, 평소와 다른 점. 컨디션·피로·회복·수면·운동·스트레스 판단, '오늘 운동해도 돼?', '요즘 나 어때?', 일정이 무리인지 볼 때 먼저 불러.",
+          inputSchema: z.object({
+            days: z.number().int().min(1).max(30).optional().describe("표로 볼 최근 일수 (기본 7)"),
+            share_in_group: z.boolean().optional().describe("단톡방에서 본인이 여기서 말해도 된다고 확인했을 때만 true"),
+          }),
+          run: async ({ days, share_in_group }) => {
+            if (where === "group" && !share_in_group) return groupWarn;
+            return healthOverview(healthOwner, days ?? 7);
+          },
+        }),
+        betaZodTool({
+          name: "health_query",
+          description: `건강 데이터 한 항목을 날짜별·시간별로 자세히 (예: 어제 시간대별 심박수, 지난달 수면). 항목: ${METRICS.map((m) => `${m.key}(${m.label})`).join(", ")}, sleep(수면), workouts(운동 기록). 시간별은 최대 7일.`,
+          inputSchema: z.object({
+            metric: z.string(),
+            from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD (한국 날짜)"),
+            to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            by: z.enum(["day", "hour"]).optional(),
+            share_in_group: z.boolean().optional(),
+          }),
+          run: async ({ metric, from, to, by, share_in_group }) => {
+            if (where === "group" && !share_in_group) return groupWarn;
+            return healthQuery(healthOwner, metric, from, to, by ?? "day");
+          },
+        }),
+      ]
+    : [];
+
+  return [...memoryTools, ...calendarTools, ...pendingTools, ...taskTools, ...platformTools, usageTool, ...cardTools, ...expenseTools, ...healthTools];
 }
 
 // ───────────────────────── 컨텍스트 조립 ─────────────────────────
@@ -545,7 +584,7 @@ function renderLog(lines: ChatLine[]): string {
   return lines.map((l) => `[${fmtTime(l.sentAt)}] ${l.isBot ? `${config.botName}(너)` : l.author}: ${l.text}`).join("\n");
 }
 
-function buildContext(input: Required<Omit<RespondInput, "attachments" | "scheduled" | "surface">> & { scheduled: boolean; surface?: RespondInput["surface"] }): { stable: string; volatile: string } {
+function buildContext(input: Required<Omit<RespondInput, "attachments" | "scheduled" | "surface" | "actingFor">> & { scheduled: boolean; surface?: RespondInput["surface"]; actingFor?: string }): { stable: string; volatile: string } {
   const { log, caller, callText, where, chatId, members, scheduled, userId } = input;
   const now = new Date().toLocaleString("ko-KR", { timeZone: config.timezone, dateStyle: "full", timeStyle: "short" });
   const notes = groupNotes();
@@ -560,6 +599,8 @@ function buildContext(input: Required<Omit<RespondInput, "attachments" | "schedu
   const browser = sessionInfo(chatId);
   const phoneInfo = phoneSessionInfo(chatId);
   const tasks = listTasks(chatId).slice(0, 6).map(describeTask).join("\n");
+  // 건강 데이터는 주인과의 1:1 대화에서만 알려 줌 (단톡방에서는 도구가 먼저 물어봄)
+  const healthLine = where === "dm" ? healthHint(input.actingFor || userId) : "";
   const ask = scheduled
     ? `예약된 작업을 실행할 시간이야. 지시: ${callText}\n이 방에 보낼 결과 메시지를 써. (사람이 방금 부른 게 아니니 인사 없이 바로 본론)`
     : input.surface === "board"
@@ -588,6 +629,7 @@ function buildContext(input: Required<Omit<RespondInput, "attachments" | "schedu
     .filter(Boolean)
     .join("\n\n");
   const volatile = [
+    healthLine ? `<health 설명="건강 데이터는 이 사람 본인 것. 진단·처방은 하지 말고 생활 조언까지만. 가슴 통증·호흡 곤란·실신 같은 말이 나오면 바로 119 나 병원을 권해">${healthLine}</health>` : "",
     phoneInfo ? `<phone>${phoneInfo}. 결제·주문·탈퇴·인증 같은 최종 버튼은 누르기 전에 반드시 사람에게 다시 확인받아. 끝나면 end_phone_session.</phone>` : "",
     browser ? `<browser>${browser}. 사이트에서 신고·제출·결제·이체 같은 최종 버튼은 누르기 전에 반드시 사람에게 다시 확인받아. 작업이 끝나면 end_browser_session.</browser>` : "",
     pending ? `<pending_drafts 설명="사람 확인을 기다리는 초안">\n${pending}\n</pending_drafts>` : "",
@@ -641,6 +683,7 @@ export async function respond(input: RespondInput): Promise<RespondResult> {
     members: input.members ?? [],
     scheduled: input.scheduled ?? false,
     surface: input.surface,
+    actingFor: input.actingFor,
   });
 
   await freshen(connectionsFor(chatId, userId, where)).catch(() => {});
@@ -656,7 +699,7 @@ export async function respond(input: RespondInput): Promise<RespondResult> {
     // 캐시 1시간: 카톡은 5분 넘게 쉬었다 말하는 일이 많아서 5분 캐시는 매번 새로 써야 했음
     system: [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral", ttl: "1h" } }],
     tools: [
-      ...makeTools(chatId, callId, userId, input.caller, where, input.surface ?? "kakao", cards, attachments),
+      ...makeTools(chatId, callId, userId, input.caller, where, input.surface ?? "kakao", cards, attachments, input.actingFor || userId),
       ...(() => {
         const sess = activeSession(chatId, userId);
         return sess ? sessionTools(sess) : [];

@@ -1,4 +1,5 @@
 import type {
+  WellnessStatus,
   Expense,
   ExpenseSettings,
   AsideJob,
@@ -133,6 +134,39 @@ const expenseSettings: ExpenseSettings = {
   reachable: true,
 };
 const expenseMonth = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000).toISOString().slice(0, 7);
+
+// 애플워치 건강 데이터 (?wellness=empty → 아직 안 받음)
+let wellnessToken = "Hq3vT8pLm2Xa";
+let wellnessDeleted = new URLSearchParams(location.search).get("wellness") === "empty";
+function wellnessState(): WellnessStatus {
+  const reachable = new URLSearchParams(location.search).get("sms") !== "off";
+  const url = reachable ? `https://quiet-river-1234.trycloudflare.com/health-data/${wellnessToken}` : null;
+  const base = { url, guideUrl: url ? `${url}/iphone` : null, appLink: url ? `healthlink://connect?u=${encodeURIComponent(url)}` : null, reachable, ignored: [] as string[] };
+  if (wellnessDeleted) return { ...base, kinds: [], days: [] };
+  const day = (n: number) => new Date(Date.now() - n * 86400_000 + 9 * 3600_000).toISOString().slice(0, 10);
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    date: day(i),
+    sleepMin: i === 0 ? 272 : 410 + ((i * 17) % 50),
+    restingHr: i === 0 ? 64 : 56 + (i % 3),
+    hrv: i === 0 ? 31 : 46 + (i % 5),
+    steps: i === 0 ? 1840 : 7200 + ((i * 731) % 3000),
+    activeKcal: i === 0 ? 95 : 420 + ((i * 37) % 120),
+    exerciseMin: i === 0 ? 0 : 18 + ((i * 7) % 25),
+    workouts: i === 2 ? ["실외 달리기 32분"] : [],
+  }));
+  return {
+    ...base,
+    lastReceivedAt: new Date(Date.now() - 23 * 60_000).toISOString(),
+    kinds: ["걸음", "활동 칼로리", "운동 시간", "심박수", "안정시 심박수", "심박 변이(HRV)", "혈중 산소", "수면", "운동"],
+    days,
+    signals: {
+      enough: true,
+      baseline: "평소(지난 28일 중간값, 28일 중): 수면 7시간 5분, 안정시 심박수 57 bpm, 심박 변이(HRV) 48 ms, 걸음 8,520",
+      flags: ["안정시 심박수가 평소보다 7 높음 (64 vs 평소 57) — 피로·수면 부족·음주·감기 초기·스트레스 때 흔함", "HRV 가 평소보다 35% 낮음 (31ms vs 48ms) — 회복이 덜 된 신호일 수 있음", "어젯밤 수면 4시간 32분 (6시간 미만)"],
+      good: [],
+    },
+  };
+}
 
 function smsState(): SmsSetup {
   const reachable = new URLSearchParams(location.search).get("sms") !== "off";
@@ -688,6 +722,20 @@ export const mockApi: BoardApi = {
   async sms() {
     await wait(60);
     return smsState();
+  },
+  async wellness() {
+    await wait(60);
+    return wellnessState();
+  },
+  async wellnessRotate() {
+    await wait(120);
+    wellnessToken = Math.random().toString(36).slice(2, 14);
+    return wellnessState();
+  },
+  async deleteWellness() {
+    await wait(120);
+    wellnessDeleted = true;
+    return { ok: true };
   },
   async expenses(month) {
     await wait(80);

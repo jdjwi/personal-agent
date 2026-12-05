@@ -586,7 +586,7 @@ async function main() {
   await listener.start();
 
   // 예약 작업 스케줄러 (30초마다). message 는 그대로 보내고, agent 는 김비서가 직접 일한 결과를 보냄.
-  const runAgentTask = async (chatId: string, prompt: string) => {
+  const runAgentTask = async (chatId: string, prompt: string, createdBy?: string) => {
     const g = check("scheduler");
     if (!g.ok) {
       log(`예약 AI 작업 건너뜀(${g.reason})`);
@@ -600,6 +600,8 @@ async function main() {
     const { text } = await respond({
       log: lines, caller: "예약 작업", callText: prompt, where: kind === "dm" ? "dm" : "group", chatId,
       userId: "scheduler", members: memberNames(), scheduled: true,
+      // 개인톡 예약 작업은 만든 사람을 대신해서 (예: "매일 아침 내 컨디션 알려줘" → 그 사람 건강 데이터)
+      ...(kind === "dm" && createdBy && createdBy !== "migrated" ? { actingFor: createdBy } : {}),
     });
     if (text && !text.startsWith("[PASS]")) await send(chatId, text);
   };
@@ -608,7 +610,7 @@ async function main() {
     for (const t of stale) log(`너무 늦어서 버린 작업: ${t.id} ${t.next} ${t.text.slice(0, 40)}`);
     for (const t of due) {
       log(`예약 작업 실행: ${t.id} (${t.kind}) → ${t.chatId}`);
-      enqueue(t.chatId, () => (t.kind === "agent" ? runAgentTask(t.chatId, t.text) : send(t.chatId, t.text)));
+      enqueue(t.chatId, () => (t.kind === "agent" ? runAgentTask(t.chatId, t.text, t.createdBy) : send(t.chatId, t.text)));
     }
   }, 30_000);
 

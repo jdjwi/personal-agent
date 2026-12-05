@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>수면·심박·걸음·운동 기록을 내 에이전트에게 보내서 컨디션을 판단할 수 있게 해요.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>이 앱은 건강 기록을 읽기만 하고 건강 앱에 새 기록을 쓰지 않아요. 개발용 시험 빌드에서만 가짜 기록을 넣을 때 이 권한을 써요.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>dev.personalagent.healthlink.refresh</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.personalagent.healthlink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>healthlink</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
